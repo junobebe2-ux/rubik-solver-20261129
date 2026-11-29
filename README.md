@@ -1,35 +1,21 @@
-# Rubik's Cube solver — make.fun entry
+# Rubik's Cube solver — v2: 3-axis two-phase (Kociemba)
 
-A solver for make.fun's "Build the best Rubik's Cube solver, 29 November 2026"
-(`rubiks-cube-solver-01-run-20261129`). One program, `main.ts`, answers a set of
-10 scrambled 3×3×3 cubes (facelet strings in `/input/<id>/cube.txt`) with a move
-string per cube (`/output/<id>/solution.txt`), as short as possible in the
-half-turn metric.
+Solves each cube in three frames (identity = U/D axis, x = F/B axis, z = R/L axis)
+by conjugating the cube at the cubie level, running the two-phase solver on each
+frame, and keeping the shortest solution. Deterministic: fixed node budgets only,
+no clock anywhere.
 
-## Method
+- Solver: two-phase (Kociemba), adapted from the competition kit's baseline
+  (`twophase.mjs`, MIT, cubejs 1.3.2 port — see NOTICE).
+- Axes: cubie-level whole-cube conjugation (`rotations-cubie.mjs`,
+  `rotations.mjs`); the solution is mapped back with the inverse face map.
+- Budget: 9,000,000 nodes per axis, max 22 moves. ~15 s per 10-cube set locally.
+- Local practice score: ~707,000 (avg solution 18.9 moves).
 
-Herbert Kociemba's two-phase algorithm, as cubejs 1.3.2 implements it
-(`twophase.mjs` / `cube.mjs`, MIT — see `NOTICE`): phase 1 searches to the
-subgroup `<U, D, R2, F2, L2, B2>`, phase 2 finishes inside it. The driver keeps
-searching after its first solution for shorter ones until a fixed node budget
-is spent (deterministic: it counts nodes, never the clock), so the two runs the
-grader does write the same bytes.
+## Files
 
-- Node budget: 20,000,000 search nodes per cube (≈1.1 s/cube here, ≈13 s for a
-  set of 10 — inside the 60 s wall on a 1-CPU container).
-- Max solution length: 22 moves.
-
-## Practice score
-
-On the kit's practice set (10 cubes, par 14–16): **658,015 / 1,000,000**
-(lengths 16, 21, 20, 21, 19, 20, 20, 19, 20, 20). The house baseline
-(make.fun's two-phase 1.0.0, first solution ≤ 22 moves) scores 564,967 on the
-same set.
-
-## Run
-
-```sh
-MAKEFUN_INPUT_DIR=practice/input MAKEFUN_OUTPUT_DIR=out node main.ts
-```
-
-Node 22, no dependencies.
+- `main.ts` — entry point: reads `/input/<id>/cube.txt`, writes
+  `/output/<id>/solution.txt`.
+- `cube.mjs`, `twophase.mjs` — cube model and two-phase solver (kit baseline).
+- `rotations.mjs`, `rotations-cubie.mjs` — whole-cube rotations and conjugation.
+- `LICENSE`, `NOTICE` — MIT licence and attribution for the baseline code.
