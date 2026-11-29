@@ -1,21 +1,20 @@
-# Rubik's Cube solver — v2: 3-axis two-phase (Kociemba)
+# Rubik's Cube solver — v3: min2phase.js (Kociemba two-phase, symmetry-aware)
 
-Solves each cube in three frames (identity = U/D axis, x = F/B axis, z = R/L axis)
-by conjugating the cube at the cubie level, running the two-phase solver on each
-frame, and keeping the shortest solution. Deterministic: fixed node budgets only,
-no clock anywhere.
+Solves each cube with min2phase.js, the official JavaScript port of min2phase
+by Chen Shuang (cs0x7f), used under the MIT licence (see LICENSE-min2phase
+and NOTICE). min2phase is a two-phase solver with symmetry-reduced phase-2
+pruning tables, premoves, inverse search and three-axis tries — substantially
+stronger than the kit's cubejs baseline (which plateaued around 20 moves).
 
-- Solver: two-phase (Kociemba), adapted from the competition kit's baseline
-  (`twophase.mjs`, MIT, cubejs 1.3.2 port — see NOTICE).
-- Axes: cubie-level whole-cube conjugation (`rotations-cubie.mjs`,
-  `rotations.mjs`); the solution is mapped back with the inverse face map.
-- Budget: 9,000,000 nodes per axis, max 22 moves. ~15 s per 10-cube set locally.
-- Local practice score: ~707,000 (avg solution 18.9 moves).
+- Parameters (deterministic: probe counts, never the clock):
+  maxDepth 21, probeMax 250,000, probeMin 25,000, verbose 0.
+- Local practice score: ~810,300 (avg solution 16.9 moves), ~18 s per set,
+  verified with the kit's checker (10/10 solved).
+- Entry size: ~76 KB (min2phase.js ~39 KB + driver + licences).
 
 ## Files
 
-- `main.ts` — entry point: reads `/input/<id>/cube.txt`, writes
-  `/output/<id>/solution.txt`.
-- `cube.mjs`, `twophase.mjs` — cube model and two-phase solver (kit baseline).
-- `rotations.mjs`, `rotations-cubie.mjs` — whole-cube rotations and conjugation.
-- `LICENSE`, `NOTICE` — MIT licence and attribution for the baseline code.
+- `main.ts` — entry point: reads every cube in `/input/<id>/cube.txt`
+  (or `$MAKEFUN_INPUT_DIR`), writes `/output/<id>/solution.txt`.
+- `min2phase.js` — the min2phase solver core (MIT, see LICENSE-min2phase).
+- `LICENSE`, `LICENSE-min2phase`, `NOTICE` — licences and attribution.

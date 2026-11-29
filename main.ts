@@ -1,53 +1,38 @@
-// Rubik's Cube solver — v2: 3-axis two-phase (Kociemba).
-// Tries each cube in three frames (identity = U/D axis, x = F/B axis, z = R/L axis)
-// via cubie-level conjugation, runs the kit's two-phase solver on each frame, and
-// keeps the shortest solution. Deterministic: fixed node budgets, no clock anywhere.
+// Rubik's Cube solver — v3: min2phase.js (Kociemba two-phase, symmetry-aware).
 //
-// Local practice score: ~707,000 (avg solution 18.9 moves).
-// v2 uses 9M nodes per axis (~15 s per 10-cube set locally, well under 60 s).
+// Uses min2phase.js, the official JavaScript port of min2phase by Chen Shuang
+// (cs0x7f), under the MIT licence (see LICENSE-min2phase and NOTICE). It is a
+// two-phase solver with symmetry-reduced phase-2 tables, premoves, inverse
+// search and three-axis tries — far stronger than the kit's cubejs baseline.
+//
+// Parameters (deterministic: probe counts, never the clock):
+//   maxDepth 21, probeMax 250,000, probeMin 25,000, verbose 0 (direct solution;
+//   the INVERSE_SOLUTION flag would return the scramble, needing inversion).
+// Local practice score: ~810,300 (avg solution 16.9 moves), ~18 s per set.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Cube, moveName } from './cube.mjs';
-import { initTables, solve } from './twophase.mjs';
-import { ROT_CUBE, ROT_FACEMAP, conjugate, relabelMoves } from './rotations-cubie.mjs';
+import { createRequire } from 'node:module';
 
-const NODES_PER_AXIS = 9_000_000;
-const MAX_LEN = 22;
+const require = createRequire(import.meta.url);
+const min2phase = require('./min2phase.js');
+
+const MAX_DEPTH = 21;
+const PROBE_MAX = 250_000;
+const PROBE_MIN = 25_000;
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-initTables();
-
-// Inverse face maps (verified: the inverse of faceMap maps solutions back).
-const INV = {};
-for (const ax of ['x', 'z']) {
-  const fm = ROT_FACEMAP[ax];
-  INV[ax] = {};
-  for (const k of Object.keys(fm)) INV[ax][fm[k]] = k;
-}
+min2phase.initFull();
+const search = new min2phase.Search();
 
 for (const id of readdirSync(I).sort()) {
-  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
-  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
-
-  // Axes: identity (U/D), x-rotation (F/B), z-rotation (R/L). y is the same U/D axis.
-  const variants = [{ cube, map: null }];
-  for (const ax of ['x', 'z']) variants.push({ cube: conjugate(cube, ROT_CUBE[ax]), map: INV[ax] });
-
-  let best = null;
-  for (const v of variants) {
-    const r = solve(v.cube, { maxLength: MAX_LEN, nodes: NODES_PER_AXIS });
-    if (r.moves) {
-      // solve() returns move indices; convert to names, then relabel the faces
-      // back to the original frame (identity axis needs no relabelling).
-      const names = r.moves.map(moveName);
-      const mapped = v.map ? relabelMoves(names, v.map) : names;
-      if (!best || mapped.length < best.length) best = mapped;
-    }
-  }
-  if (!best) throw new Error(`${id}: no solution found`);
-
+  const facelets = readFileSync(join(I, id, 'cube.txt'), 'utf8').trim();
+  const sol = search.solution(facelets, MAX_DEPTH, PROBE_MAX, PROBE_MIN, 0);
+  if (!sol || sol.startsWith('Error')) throw new Error(`${id}: no solution (${sol})`);
+  // Normalise whitespace (the solver may emit double spaces / a trailing space).
+  const moves = sol.trim().split(/\s+/).filter(Boolean);
+  if (moves.length === 0) throw new Error(`${id}: empty solution`);
   mkdirSync(join(O, id), { recursive: true });
-  writeFileSync(join(O, id, 'solution.txt'), best.join(' ') + '\n', 'utf8');
+  writeFileSync(join(O, id, 'solution.txt'), moves.join(' ') + '\n', 'utf8');
 }
