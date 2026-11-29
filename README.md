@@ -1,16 +1,17 @@
-# Rubik's Cube solver — v3: min2phase.js (Kociemba two-phase, symmetry-aware)
+# Rubik's Cube solver — v4: min2phase.js, two-pass (Kociemba two-phase, symmetry-aware)
 
 Solves each cube with min2phase.js, the official JavaScript port of min2phase
 by Chen Shuang (cs0x7f), used under the MIT licence (see LICENSE-min2phase
 and NOTICE). min2phase is a two-phase solver with symmetry-reduced phase-2
-pruning tables, premoves, inverse search and three-axis tries — substantially
-stronger than the kit's cubejs baseline (which plateaued around 20 moves).
+pruning tables, premoves, inverse search and three-axis tries.
 
-- Parameters (deterministic: probe counts, never the clock):
-  maxDepth 21, probeMax 250,000, probeMin 25,000, verbose 0.
-- Local practice score: ~810,300 (avg solution 16.9 moves), ~18 s per set,
+Two passes (deterministic: probe counts, never the clock):
+- Pass 1: every cube at maxDepth 21, probeMax 250,000, probeMin 25,000.
+- Pass 2: cubes still >= 18 moves are re-solved at probeMax 750,000,
+  probeMin 75,000; the shorter solution is kept.
+- Local practice score: ~823,200 (avg solution 16.7 moves), ~33 s per set,
   verified with the kit's checker (10/10 solved).
-- Entry size: ~76 KB (min2phase.js ~39 KB + driver + licences).
+- Entry size: ~79 KB.
 
 ## Files
 
