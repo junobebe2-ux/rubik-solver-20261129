@@ -1,24 +1,23 @@
 // Rubik's Cube solver — v2: 3-axis two-phase (Kociemba).
-// Tries the cube in three frames (identity = U/D axis, x = F/B axis, z = R/L axis)
-// via cubie-level conjugation, runs the kit's two-phase solver on each, and keeps
-// the shortest solution. Deterministic: fixed node budgets, no clock anywhere.
+// Tries each cube in three frames (identity = U/D axis, x = F/B axis, z = R/L axis)
+// via cubie-level conjugation, runs the kit's two-phase solver on each frame, and
+// keeps the shortest solution. Deterministic: fixed node budgets, no clock anywhere.
 //
-// Local practice score: ~707k (3 axes, 9M nodes/axis). v2 uses 9M nodes/axis for
-// grader headroom (~15 s per set locally, well under the 60 s wall).
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { Cube } from './cube.mjs';
+// Local practice score: ~707,000 (avg solution 18.9 moves).
+// v2 uses 9M nodes per axis (~15 s per 10-cube set locally, well under 60 s).
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Cube, moveName } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
-import { ROT_CUBE, ROT_FACEMAP, conjugate } from './rotations-cubie.mjs';
+import { ROT_CUBE, ROT_FACEMAP, conjugate, relabelMoves } from './rotations-cubie.mjs';
 
 const NODES_PER_AXIS = 9_000_000;
 const MAX_LEN = 22;
 
-const inputId = process.argv[2];
-const inputPath = `/input/${inputId}/cube.txt`;
-const outputPath = `/output/${inputId}/solution.txt`;
+const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
+const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 initTables();
-const cube = Cube.fromFacelets(readFileSync(inputPath, 'utf8').trim());
 
 // Inverse face maps (verified: the inverse of faceMap maps solutions back).
 const INV = {};
@@ -28,19 +27,27 @@ for (const ax of ['x', 'z']) {
   for (const k of Object.keys(fm)) INV[ax][fm[k]] = k;
 }
 
-// Axes: identity (U/D), x-rotation (F/B), z-rotation (R/L). y is the same U/D axis.
-const variants = [{ cube, map: null }];
-for (const ax of ['x', 'z']) variants.push({ cube: conjugate(cube, ROT_CUBE[ax]), map: INV[ax] });
+for (const id of readdirSync(I).sort()) {
+  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
+  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
 
-let best = null;
-for (const v of variants) {
-  const r = solve(v.cube, { maxLength: MAX_LEN, nodes: NODES_PER_AXIS });
-  if (r.moves) {
-    const mapped = v.map ? r.moves.map((m) => v.map[m] ?? m) : r.moves;
-    if (!best || mapped.length < best.length) best = mapped;
+  // Axes: identity (U/D), x-rotation (F/B), z-rotation (R/L). y is the same U/D axis.
+  const variants = [{ cube, map: null }];
+  for (const ax of ['x', 'z']) variants.push({ cube: conjugate(cube, ROT_CUBE[ax]), map: INV[ax] });
+
+  let best = null;
+  for (const v of variants) {
+    const r = solve(v.cube, { maxLength: MAX_LEN, nodes: NODES_PER_AXIS });
+    if (r.moves) {
+      // solve() returns move indices; convert to names, then relabel the faces
+      // back to the original frame (identity axis needs no relabelling).
+      const names = r.moves.map(moveName);
+      const mapped = v.map ? relabelMoves(names, v.map) : names;
+      if (!best || mapped.length < best.length) best = mapped;
+    }
   }
-}
+  if (!best) throw new Error(`${id}: no solution found`);
 
-if (!best) throw new Error('no solution found');
-mkdirSync(`/output/${inputId}`, { recursive: true });
-writeFileSync(outputPath, best.join(' ') + '\n', 'utf8');
+  mkdirSync(join(O, id), { recursive: true });
+  writeFileSync(join(O, id, 'solution.txt'), best.join(' ') + '\n', 'utf8');
+}
